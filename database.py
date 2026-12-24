@@ -48,10 +48,10 @@ class Database:
         except sqlite3.Error as err:
             raise err
         
-    def delete(self, id) -> None:
-        query = f"DELETE FROM {self.table} WHERE (ID = ?)"
+    def delete(self, column, val) -> None:
+        query = f"DELETE FROM {self.table} WHERE ({column} = ?)"
         try:
-            self.cursor.execute(query, (id,))
+            self.cursor.execute(query, (val,))
             self.conn.commit()
             
         except sqlite3.Error as err:
@@ -74,27 +74,36 @@ class Database:
         
         except sqlite3.Error as err:
             raise err
-    
-    def update(self, id, column, value) -> None:
-        query = f"UPDATE {self.table} SET {column} = ? WHERE (ID = ?)"
+        
+    def readAllConditional(self, column) -> list[tuple]:
+        query = f"SELECT {column} FROM {self.table}"
         try:
-            self.cursor.execute(query, (value, id))
+            self.cursor.execute(query)
+            return self.cursor.fetchall()
+        
+        except sqlite3.Error as err:
+            raise err
+    
+    def update(self, key, columnToUpdate, value, column) -> None:
+        query = f"UPDATE {self.table} SET {columnToUpdate} = ? WHERE ({column} = ?)"
+        try:
+            self.cursor.execute(query, (value, key))
             self.conn.commit()
             
         except sqlite3.Error as err:
             raise err
         
-    def fullUpdate(self, id, values: tuple) -> None:
+    def fullUpdate(self, column, values: tuple, key) -> None:
         if len(values) != len(self.columns):
             raise ValueError("Incorrect number of values")
         
         columns = [f"{column}" for column, type in self.columns]
         setClause = ", ".join([f"{col} = ?" for col in columns])
         
-        query = f"UPDATE {self.table} SET {setClause} WHERE (ID = ?)"
+        query = f"UPDATE {self.table} SET {setClause} WHERE ({column} = ?)"
         
         try:
-            self.cursor.execute(query, (*values, id))
+            self.cursor.execute(query, (*values, key))
             self.conn.commit()
             
         except sqlite3.Error as err:

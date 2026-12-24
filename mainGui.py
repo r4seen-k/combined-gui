@@ -56,26 +56,54 @@ class MainGui:
     def fileIntegrityPage(self):
         try: 
             self.fileIntegrityTable.connect()
+            column1, column2 = st.columns(2)
+            
+            # ----------------------- show number of stuff
+            with column1:
+                st.markdown(f"""
+                    <div style="
+                        display: inline-block;
+                        border: 1px solid rgba(128,128,128,0.5);
+                        border-radius: 10px;
+                        padding: 25px;
+                        padding-top: 10px;
+                        padding-bottom: 20px;
+                        width: fit-content;
+                    ">
+                        <span style="font-size: 50px;">{self.fileIntegrityTable.getNumberOfVals()}</span>
+                        <br/>
+                        <span style="font-size: 12px;">Files Tracked</span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+                
             
             # ----------------------- insert
-            if st.button("Select Files"):
-                files = self.selectFiles()
+            with column2:    
+                if st.button("Select Files"):
+                    files = self.selectFiles()
 
-                for filePath in files:
-                    self.fileIntegrityTable.insert((filePath, self.hashFile(filePath)))
+                    for filePath in files:
+                        self.fileIntegrityTable.insert((filePath, self.hashFile(filePath)))
+                        
+                    st.rerun()
                 
                 
             # ----------------------- update
-            updateHashes = st.button("Update Files", help="Click this button to update and store any changes to all the files")
-            if (updateHashes):
-                existingFiles = self.fileIntegrityTable.readAll()
-                for file in existingFiles:
-                    self.fileIntegrityTable.update(file[1], "HashValue", self.hashFile(file[1]), "FilePath")
-                
+            with column2:
+                updateHashes = st.button("Update Files", help="Click this button to update and store any changes to all the files")
+                if (updateHashes):
+                    existingFiles = self.fileIntegrityTable.readAll()
+                    for file in existingFiles:
+                        self.fileIntegrityTable.update(file[1], "HashValue", self.hashFile(file[1]), "FilePath")
+                    st.rerun()
+                    
             # ----------------------- delte
-            if (st.button("Delete File")):
-                self.chooseFilesToDelete()
-
+                if (st.button("Delete File")):
+                    self.chooseFilesToDelete()
+                    st.rerun()
+                    
             # ----------------------- piechart
             changed = []
             unChanged = []
@@ -98,6 +126,9 @@ class MainGui:
             
             figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
             st.plotly_chart(figure)
+            
+        if (st.button("Recheck Integrity")):
+            st.rerun()
 
     def hashFile(self, filePath):
         hasher = hashlib.sha256()

@@ -2,7 +2,10 @@ from database import Database
 
 from wonderwords import RandomWord
 from tkinter import filedialog
+from itertools import cycle
 
+
+import random
 import time
 import os
 import hashlib
@@ -21,6 +24,7 @@ class MainGui:
         
         self.fileIntegrityTable = Database("fileIntegrityTable", [("FilePath", "str"), ("HashValue", "str")])
         
+
 
         st.set_page_config(page_title="Utility Dashboard", layout="wide")
 
@@ -46,6 +50,9 @@ class MainGui:
             
         elif (page == "File Integrity Tracker"):
             self.fileIntegrityPage()
+
+        elif (page == "Aristocrat"):
+            self.aristocratPage()
         
         else:
             st.title(page)
@@ -352,12 +359,58 @@ class MainGui:
             self.speedTestDatabase.disconnect()
         return oldMax
 
+    # ---------------------------- aristocrat page
+    @staticmethod
+    @st.cache_resource
+    def initializeJava():
+        appDirectory = os.path.dirname(os.path.abspath(__file__))
+        jarPath = os.path.join(appDirectory, "cryptogram-1.0-SNAPSHOT.jar")
+        gsonPath = os.path.join(appDirectory, "gson-2.10.1.jar")
+
+        if (not jpype.isJVMStarted()):
+            jpype.startJVM(classpath=[jarPath, gsonPath])
+
+        Quote = jpype.JClass("kozhissery.Quote")
+        CipherTextClass = jpype.JClass("kozhissery.CipherText")
+
+        cipherText = CipherTextClass(
+            Quote.whoIsJason(),
+            random.choice(["hackclub", "codebusters", "mango", "sideswipe", "dune", "winners"]),
+        )
+
+        return cipherText
+
+    def aristocratPage(self):
+        cipherText = self.initializeJava()
+        cipherText.makeKey()
         
-    
-    
-    
-    
-# to add
-# - typing speed tester
-# - file integrity tracker
-# - aristocrat (use Jpype)
+        cipherType = st.selectbox("Key type", ["K1", "K2", "K3"])
+        cipherFormat = st.selectbox("Format type", ["Aristocrat", "Patristocrat"])
+        
+        if (cipherType == "K1"):
+            if (cipherFormat == "Aristocrat"):
+                cipherText.aristocratK1()
+                
+                ciphered = list(cipherText.getCipheredText())
+                
+        userEntry = ciphered
+        
+        columns = cycle(st.columns(12))
+        for index, letter in enumerate(ciphered):
+            with next(columns):
+                with st.container(border = True, height = 50):
+                    if (not letter.isspace()):
+                        st.write(letter)
+                    else:
+                        input("yo")
+                        with st.container(width=50, height=68, border=False):
+                            pass
+                        
+                if(65 <= ord(letter) <= 90 or 97 <= ord(letter) <= 122):
+                    userEntry[index] = st.text_input("", key=f"aristocrat-guess-{index}", max_chars=1)
+                else:
+                    with st.container(width=50, height=68, border=False):
+                        pass
+                
+        if (str(userEntry) == str(cipherText.getQuote())):
+            st.success("Correct")

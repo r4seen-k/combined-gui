@@ -1,22 +1,25 @@
 from database import Database
 
-import jpype
-import streamlit as st
-import time
 from wonderwords import RandomWord
+from tkinter import filedialog
+
+import time
+import os
+import hashlib
+import jpype
+import tkinter as tk
+import streamlit as st
+import plotly.express as px
+
 
 class MainGui:
     def __init__(self) -> None:     
         self.speedTestDatabase = Database(
             "speedCheckTable",
-            [
-                ("Words", "int"),
-                ("RawWPM", "int"),
-                ("NetWPM", "int"),
-                ("Accuracy", "int"),
-                ("Mode", "str"),
-            ],
-        )
+            [("Words", "int"), ("RawWPM", "int"), ("NetWPM", "int"), ("Accuracy", "int"), ("Mode", "str"),]
+            )
+        
+        self.fileIntegrityTable = Database("fileIntegrityTable", [("FilePath", "str"), ("HashValue", "str")])
         
 
         st.set_page_config(page_title="Utility Dashboard", layout="wide")
@@ -38,13 +41,113 @@ class MainGui:
                 with column:
                     st.subheader(name)
                     st.caption("boi")
-        elif(page == "Typing Speed Tester"):
+        elif (page == "Typing Speed Tester"):
             self.speedCheckPage()
+            
+        elif (page == "File Integrity Tracker"):
+            self.fileIntegrityPage()
         
         else:
             st.title(page)
             st.info("to do.")
+
+    # ------------------ file integrity page -----------------
+    
+    def fileIntegrityPage(self):
+        try: 
+            self.fileIntegrityTable.connect()
             
+            # ----------------------- insert
+            if st.button("Select Files"):
+                files = self.selectFiles()
+
+                for filePath in files:
+                    self.fileIntegrityTable.insert((filePath, self.hashFile(filePath)))
+                
+                
+            # ----------------------- update
+            updateHashes = st.button("Update Files", help="Click this button to update and store any changes to all the files")
+            if (updateHashes):
+                existingFiles = self.fileIntegrityTable.readAll()
+                for file in existingFiles:
+                    self.fileIntegrityTable.update(file[1], "HashValue", self.hashFile(file[1]), "FilePath")
+                
+            # ----------------------- delte
+            if (st.button("Delete File")):
+                self.chooseFilesToDelete()
+
+            # ----------------------- piechart
+            changed = []
+            unChanged = []
+            for id, filePath, hashVal in self.fileIntegrityTable.readAll():
+                if (hashVal == self.hashFile(filePath)):
+                    unChanged.append(self.getFileName(filePath))
+                else:
+                    changed.append(self.getFileName(filePath))
+                    
+        finally:
+            self.fileIntegrityTable.disconnect()
+        
+        if (changed or unChanged):
+            figure = px.pie(
+                names=["Modified", "Unchanged"], 
+                values=[len(changed), len(unChanged)],
+                title="Integrity of Tracked Files",
+                color_discrete_sequence=["red", "green"]
+            )
+            
+            figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
+            st.plotly_chart(figure)
+
+    def hashFile(self, filePath):
+        hasher = hashlib.sha256()
+        with open(filePath, "rb") as file:
+            while chunk := file.read(64 * 1024):
+                hasher.update(chunk)
+
+        return hasher.hexdigest() 
+    
+    def getFileName(self, filePath: str):
+        lastBackslash = 0
+        for index, letter in enumerate(filePath):
+            if (letter == "/"):
+                lastBackslash = index
+                
+        return filePath[lastBackslash+1:]
+    
+    def selectFiles(self):
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+
+        files = filedialog.askopenfilenames(title="Choose files to track")
+
+        root.destroy()
+        
+        return files
+    
+    @st.dialog("Choose Files to Delete")
+    def chooseFilesToDelete(self):
+        fileIntegrityTable = Database("fileIntegrityTable", [("FilePath", "str"), ("HashValue", "str")])
+        
+        try:
+            fileIntegrityTable.connect()
+            files = fileIntegrityTable.readAllConditional("FilePath")
+            selectedFiles = st.multiselect(
+                "Select files to delete",        
+                options=files
+            )
+            if (st.button("Delete Selected Files")):
+                for file in selectedFiles:
+                    fileIntegrityTable.delete("FilePath", file[0])
+                            
+                    st.rerun()
+        finally:
+            fileIntegrityTable.disconnect()
+
+
+    # ------------------- speed check page -------------------   
+
     def speedCheckPage(self) -> None:
         st.title("Typing Speed Tester")
 
@@ -163,7 +266,7 @@ class MainGui:
         words = words if 0 < words <= 40 else 12
 
         text = []
-        while len(text) < words:
+        while (len(text) < words):
             text.append(
                 RandomWord()
                 .word(

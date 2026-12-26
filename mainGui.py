@@ -373,16 +373,19 @@ class MainGui:
         Quote = jpype.JClass("kozhissery.Quote")
         CipherTextClass = jpype.JClass("kozhissery.CipherText")
 
-        cipherText = CipherTextClass(
-            Quote.whoIsJason(),
-            random.choice(["hackclub", "codebusters", "mango", "sideswipe", "dune", "winners"]),
-        )
-
-        return cipherText
+        return Quote, CipherTextClass
 
     def aristocratPage(self):
-        cipherText = self.initializeJava()
-        cipherText.makeKey()
+        if ("aristocratCipher" not in st.session_state):
+            Quote, CipherTextClass = self.initializeJava()
+            cipherText = CipherTextClass(
+                Quote.whoIsJason(),
+                random.choice(["hackclub", "codebusters", "mango", "sideswipe", "dune", "winners"]),
+            )
+            cipherText.makeKey()
+            st.session_state.aristocratCipher = cipherText
+
+        cipherText = st.session_state.aristocratCipher
         
         cipherType = st.selectbox("Key type", ["K1", "K2", "K3"])
         cipherFormat = st.selectbox("Format type", ["Aristocrat", "Patristocrat"])
@@ -393,24 +396,53 @@ class MainGui:
                 
                 ciphered = list(cipherText.getCipheredText())
                 
-        userEntry = ciphered
+        userEntry = ciphered.copy()
         
         columns = cycle(st.columns(12))
         for index, letter in enumerate(ciphered):
             with next(columns):
-                with st.container(border = True, height = 50):
-                    if (not letter.isspace()):
+                
+                if (not letter.isspace()):
+                    with st.container(border = True, height = 50):
                         st.write(letter)
-                    else:
-                        input("yo")
-                        with st.container(width=50, height=68, border=False):
-                            pass
+                else:
+                    with st.container(border = False, height = 50):
+                        st.empty()
                         
                 if(65 <= ord(letter) <= 90 or 97 <= ord(letter) <= 122):
                     userEntry[index] = st.text_input("", key=f"aristocrat-guess-{index}", max_chars=1)
                 else:
                     with st.container(width=50, height=68, border=False):
                         pass
+        
+        with st.container(border=True):
+            st.write("Frequency")
+            col1, col2, _, _ = st.columns(4)
+            with col1:
+                letterCol1, frequencyCol1 = st.columns(2)
+                with letterCol1:
+                    x = 1
+                    while (x <= 13):
+                        st.write(chr(64 + x))
+                        x+=1
+                with frequencyCol1:
+                    y = 1
+                    while (y <= 13):
+                        st.write("".join(str(char) for char in ciphered).count(chr(64 + y)))
+                        y += 1
+                            
+            with col2:
+                letterCol2, frequencyCol2 = st.columns(2)
+                with letterCol2:
+                    while (x <= 26):
+                        st.write(chr(64 + x))
+                        x+=1
+                with frequencyCol2:
+                    while (y <= 26):
+                        st.write(("".join(str(char) for char in ciphered)).count(chr(64 + y)))
+                        y+=1
+        
                 
         if (str(userEntry) == str(cipherText.getQuote())):
             st.success("Correct")
+            

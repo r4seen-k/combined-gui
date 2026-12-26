@@ -25,7 +25,6 @@ class MainGui:
         self.fileIntegrityTable = Database("fileIntegrityTable", [("FilePath", "str"), ("HashValue", "str")])
         
 
-
         st.set_page_config(page_title="Utility Dashboard", layout="wide")
 
         page = st.sidebar.selectbox(
@@ -397,6 +396,7 @@ class MainGui:
                 ciphered = list(cipherText.getCipheredText())
                 
         userEntry = ciphered.copy()
+        cipheredTextStr = "".join(str(char) for char in ciphered)
         
         columns = cycle(st.columns(12))
         for index, letter in enumerate(ciphered):
@@ -428,7 +428,7 @@ class MainGui:
                 with frequencyCol1:
                     y = 1
                     while (y <= 13):
-                        st.write("".join(str(char) for char in ciphered).count(chr(64 + y)))
+                        st.write(cipheredTextStr.count(chr(64 + y)))
                         y += 1
                             
             with col2:
@@ -439,10 +439,36 @@ class MainGui:
                         x+=1
                 with frequencyCol2:
                     while (y <= 26):
-                        st.write(("".join(str(char) for char in ciphered)).count(chr(64 + y)))
+                        st.write((cipheredTextStr).count(chr(64 + y)))
                         y+=1
         
+        userEntryStr = "".join(str(char) if str(char).strip() else " " for char in userEntry)
+        
+        col1, col2 = st.columns(2)
+        with (col1):
+            if (st.button("Check Answer")):
+                if (userEntryStr.lower() == str(cipherText.getQuote()).lower()):
+                    st.success("Correct")
+                else:
+                    st.error("Incorrect")
+        with col2:
+            if (st.button("Hint")):
+                if ("hintsShown" not in st.session_state):
+                    st.session_state.hintsShown = 0
                 
-        if (str(userEntry) == str(cipherText.getQuote())):
-            st.success("Correct")
-            
+                if (st.session_state.hintsShown < 3):
+                    indexToShow = random.randint(0, len(ciphered) - 1)
+                    print(indexToShow)
+                    print(userEntryStr)
+                    while(cipheredTextStr[indexToShow].isspace() or userEntryStr[indexToShow].lower() == cipheredTextStr[indexToShow].lower()):
+                        indexToShow = random.randint(0, len(ciphered) - 1)
+                    
+                    with st.container(border=True):
+                        st.write(cipheredTextStr[indexToShow].lower() + " -> " + str(cipherText.getQuote())[indexToShow].lower())
+                    
+                    st.session_state.hintsShown += 1
+                    
+                else:
+                    with st.container(border=True):
+                        st.write("Thats enough hints. You got the rest")
+                

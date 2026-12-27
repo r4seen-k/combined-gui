@@ -51,7 +51,15 @@ class MainGui:
                     st.subheader(name)
                     st.divider()
                     st.caption(description)
-            
+                    
+            with columns[0]:
+                st.write("")
+                st.write("")
+                
+                st.write("**Example Text:**")
+                st.write("placebo help no there obedient master samurai paradoxical epitome nowhere fjord esoteric true caliginous")
+                st.text_input("")
+                
             with columns[1]:
                 changed = []
                 unChanged = []
@@ -77,8 +85,19 @@ class MainGui:
                     
                     figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
                     st.plotly_chart(figure)
-                
-                
+                    
+            with columns[2]:
+                st.write("")
+                st.write("")
+                st.write("")
+                subcolumns = st.columns(4)
+                for y in range(5):
+                    for subcol in subcolumns:
+                        with subcol:
+                            with st.container(border = True, height = 50):
+                                st.write(random.choice(["A", "T", "P", "X", "Z", "E", "K", "L", "V", "Q", " ", " ", " "]))
+                        
+
         elif (page == "Typing Speed Tester"):
             self.speedCheckPage()
             
@@ -517,8 +536,6 @@ class MainGui:
                 
                 if (st.session_state.hintsShown < 3):
                     indexToShow = random.randint(0, len(ciphered) - 1)
-                    print(indexToShow)
-                    print(userEntryStr)
                     while(cipheredTextStr[indexToShow].isspace() or userEntryStr[indexToShow].lower() == cipheredTextStr[indexToShow].lower()):
                         indexToShow = random.randint(0, len(ciphered) - 1)
                     

@@ -29,28 +29,63 @@ class MainGui:
 
         page = st.sidebar.selectbox(
             "Navigation",
-            ["Dashboard", "Typing Speed Tester", "File Integrity Tracker", "Aristocrat"],
+            ["Dashboard", "Typing Speed Tester", "File Integrity Tracker", "Cryptography Puzzles"],
         )
 
         if (page == "Dashboard"):
-            st.title("Utility Dashboard")
-            st.write("Choose a tool to get started.")
-
+            with st.container(border=True):
+                st.title("Utility Dashboard")
+                st.write("Choose a tool to get started.")
+                
+            st.write("")
+            st.write("")        # for some empty space
+            st.write("")
+        
             columns = st.columns(3)
-            for column, name in zip(
+            for column, name, description in zip(
                 columns,
-                ["Typing Speed Tester", "File Integrity Tracker", "Aristocrat"],
+                ["Typing Speed Tester", "File Integrity Tracker", "Cryptography Puzzles"],
+                ["Test your typing speed across various difficulties and view your results (wpm)", "Make sure your files havent been tampered with", "Solve aristocrats and patristocrats to test your cryptography skills"]
             ):
                 with column:
                     st.subheader(name)
-                    st.caption("boi")
+                    st.divider()
+                    st.caption(description)
+            
+            with columns[1]:
+                changed = []
+                unChanged = []
+                try:
+                    self.fileIntegrityTable.connect()
+                    for id, filePath, hashVal in self.fileIntegrityTable.readAll():
+                        if (hashVal == self.hashFile(filePath)):
+                            unChanged.append(self.getFileName(filePath))
+                        else:
+                            changed.append(self.getFileName(filePath))
+                
+                finally:
+                    self.fileIntegrityTable.disconnect()
+                    
+                if (changed or unChanged):
+                    figure = px.pie(
+                        names=["Modified", "Unchanged"], 
+                        values=[len(changed), len(unChanged)],
+                        title="Integrity of Tracked Files",
+                        color=["Modified", "Unchanged"],
+                        color_discrete_map={"Modified": "#3d0000", "Unchanged": "#c6ffc6"}
+                    )
+                    
+                    figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
+                    st.plotly_chart(figure)
+                
+                
         elif (page == "Typing Speed Tester"):
             self.speedCheckPage()
             
         elif (page == "File Integrity Tracker"):
             self.fileIntegrityPage()
 
-        elif (page == "Aristocrat"):
+        elif (page == "Cryptography Puzzles"):
             self.aristocratPage()
         
         else:
@@ -110,7 +145,7 @@ class MainGui:
                     self.chooseFilesToDelete()
                     st.rerun()
                     
-            # ----------------------- piechart
+        # ----------------------- piechart
             changed = []
             unChanged = []
             for id, filePath, hashVal in self.fileIntegrityTable.readAll():
@@ -127,7 +162,8 @@ class MainGui:
                 names=["Modified", "Unchanged"], 
                 values=[len(changed), len(unChanged)],
                 title="Integrity of Tracked Files",
-                color_discrete_sequence=["red", "green"]
+                color=["Modified", "Unchanged"],
+                color_discrete_map={"Modified": "#3d0000", "Unchanged": "#c6ffc6"}
             )
             
             figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
@@ -375,8 +411,9 @@ class MainGui:
         return Quote, CipherTextClass
 
     def aristocratPage(self):
+        Quote, CipherTextClass = self.initializeJava()
+
         if ("aristocratCipher" not in st.session_state):
-            Quote, CipherTextClass = self.initializeJava()
             cipherText = CipherTextClass(
                 Quote.whoIsJason(),
                 random.choice(["hackclub", "codebusters", "mango", "sideswipe", "dune", "winners"]),
@@ -388,20 +425,38 @@ class MainGui:
         
         cipherType = st.selectbox("Key type", ["K1", "K2", "K3"])
         cipherFormat = st.selectbox("Format type", ["Aristocrat", "Patristocrat"])
+        cipherMode = (cipherType, cipherFormat)
         
-        if (cipherType == "K1"):
-            if (cipherFormat == "Aristocrat"):
-                cipherText.aristocratK1()
-                
-                ciphered = list(cipherText.getCipheredText())
+        if (st.button("New Problem")):
+            self.makeText(Quote, CipherTextClass)
+            cipherText = st.session_state.aristocratCipher
+        
+        if (st.session_state.get("aristocratCipherMode") != cipherMode):
+            if (cipherType == "K1"):
+                if (cipherFormat == "Aristocrat"):
+                    cipherText.aristocratK1()
+                else:
+                    cipherText.patristocratK1()
+            elif (cipherType == "K2"):
+                if (cipherFormat == "Aristocrat"):
+                    cipherText.aristocratK2()
+                else:
+                    cipherText.patristocratK2()
+            elif (cipherType == "K3"):
+                if (cipherFormat == "Aristocrat"):
+                    cipherText.aristocratK3()
+                else:
+                    cipherText.patristocratK3()
+            st.session_state.aristocratCipherMode = cipherMode
+
+        ciphered = list(cipherText.getCipheredText())
                 
         userEntry = ciphered.copy()
         cipheredTextStr = "".join(str(char) for char in ciphered)
         
         columns = cycle(st.columns(12))
         for index, letter in enumerate(ciphered):
-            with next(columns):
-                
+            with next(columns):                
                 if (not letter.isspace()):
                     with st.container(border = True, height = 50):
                         st.write(letter)
@@ -446,11 +501,15 @@ class MainGui:
         
         col1, col2 = st.columns(2)
         with (col1):
-            if (st.button("Check Answer")):
-                if (userEntryStr.lower() == str(cipherText.getQuote()).lower()):
-                    st.success("Correct")
-                else:
-                    st.error("Incorrect")
+            subcol1, subcol2 = st.columns(2)
+            with subcol1:
+                if (st.button("Check Answer")):
+                    if (userEntryStr.lower() == str(cipherText.getQuote()).lower()):
+                        st.success("Correct")
+                    else:
+                        st.error("Incorrect")
+            with subcol2:
+                st.button("Clear", on_click=self.clearEntries, args=(cipheredTextStr,))
         with col2:
             if (st.button("Hint")):
                 if ("hintsShown" not in st.session_state):
@@ -472,3 +531,18 @@ class MainGui:
                     with st.container(border=True):
                         st.write("Thats enough hints. You got the rest")
                 
+    def makeText(self, Quote, CipherTextClass):
+        cipherText = CipherTextClass(
+            Quote.whoIsJason(),
+            random.choice(["hackclub", "codebusters", "mango", "sideswipe", "dune", "winners"]),
+        )
+        cipherText.makeKey()
+        st.session_state.hintsShown = 0
+        st.session_state.aristocratCipher = cipherText
+        st.session_state.pop("aristocratCipherMode", None)
+        
+    def clearEntries(self, cipheredTextStr: str):
+        for x in range(len(cipheredTextStr) - 1):
+            st.session_state[f"aristocrat-guess-{x}"] = ""
+
+        st.rerun()

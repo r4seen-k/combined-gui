@@ -2,7 +2,6 @@ from database import Database
 from typingTest import typingTest
 
 from wonderwords import RandomWord
-from tkinter import filedialog
 from itertools import cycle
 
 
@@ -11,7 +10,6 @@ import time
 import os
 import hashlib
 import jpype
-import tkinter as tk
 import streamlit as st
 import plotly.express as px
 
@@ -62,30 +60,14 @@ class MainGui:
                 st.text_input("")
                 
             with columns[1]:
-                changed = []
-                unChanged = []
                 try:
                     self.fileIntegrityTable.connect()
-                    for id, filePath, hashVal in self.fileIntegrityTable.readAll():
-                        if (hashVal == self.hashFile(filePath)):
-                            unChanged.append(self.getFileName(filePath))
-                        else:
-                            changed.append(self.getFileName(filePath))
-                
+                    trackedFileCount = self.fileIntegrityTable.getNumberOfVals()
                 finally:
                     self.fileIntegrityTable.disconnect()
-                    
-                if (changed or unChanged):
-                    figure = px.pie(
-                        names=["Modified", "Unchanged"], 
-                        values=[len(changed), len(unChanged)],
-                        title="Integrity of Tracked Files",
-                        color=["Modified", "Unchanged"],
-                        color_discrete_map={"Modified": "#3d0000", "Unchanged": "#c6ffc6"}
-                    )
-                    
-                    figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
-                    st.plotly_chart(figure)
+
+                st.metric("Files Tracked", trackedFileCount)
+                st.caption("Upload files in File Integrity Tracker to recheck their contents.")
                     
             with columns[2]:
                 st.write("")
@@ -115,6 +97,12 @@ class MainGui:
     # ------------------ file integrity page -----------------
     
     def fileIntegrityPage(self):
+        uploadedFiles = st.file_uploader(
+            "Upload files to track or recheck",
+            accept_multiple_files=True,
+            key="integrity-file-upload",
+        )
+
         try: 
             self.fileIntegrityTable.connect()
             column1, column2 = st.columns(2)
@@ -140,43 +128,74 @@ class MainGui:
                 )
                 
             
-            # ----------------------- insert
+            # ----------------------- insert / update
             with column2:    
-                if st.button("Select Files"):
-                    files = self.selectFiles()
+                if st.button(
+                    "Save or update baseline",
+                    help="Upload files above, then save their current hashes as the baseline",
+                    disabled=not uploadedFiles,
+                ):
+                    trackedFiles = self.fileIntegrityTable.readAll()
+                    filenames = [uploadedFile.name for uploadedFile in uploadedFiles]
+                    duplicateNames = {name for name in filenames if filenames.count(name) > 1}
+                    trackedByName = {}
+                    for trackedFile in trackedFiles:
+                        filename = self.getFileName(trackedFile[1])
+                        trackedByName.setdefault(filename, []).append(trackedFile)
 
-                    for filePath in files:
-                        self.fileIntegrityTable.insert((filePath, self.hashFile(filePath)))
-                        
-                    st.rerun()
-                
-                
-            # ----------------------- update
-            with column2:
-                updateHashes = st.button("Update Files", help="Click this button to update and store any changes to all the files")
-                if (updateHashes):
-                    existingFiles = self.fileIntegrityTable.readAll()
-                    for file in existingFiles:
-                        self.fileIntegrityTable.update(file[1], "HashValue", self.hashFile(file[1]), "FilePath")
-                    st.rerun()
+                    ambiguousNames = {
+                        name for name in filenames
+                        if len(trackedByName.get(name, [])) > 1
+                    }
+                    if duplicateNames or ambiguousNames:
+                        for name in sorted(duplicateNames | ambiguousNames):
+                            st.error(f"Cannot save a baseline for '{name}': filenames must be unique.")
+                    else:
+                        for uploadedFile in uploadedFiles:
+                            fileHash = self.hashFile(uploadedFile.getvalue())
+                            matchingFiles = trackedByName.get(uploadedFile.name, [])
+                            if matchingFiles:
+                                self.fileIntegrityTable.update(
+                                    matchingFiles[0][1], "HashValue", fileHash, "FilePath"
+                                )
+                            else:
+                                self.fileIntegrityTable.insert((uploadedFile.name, fileHash))
                     
-            # ----------------------- delte
-                if (st.button("Delete File")):
+            # ----------------------- delete
+                if st.button("Delete File"):
                     self.chooseFilesToDelete()
                     st.rerun()
                     
-        # ----------------------- piechart
+            # ----------------------- recheck uploaded files
             changed = []
             unChanged = []
-            for id, filePath, hashVal in self.fileIntegrityTable.readAll():
-                if (hashVal == self.hashFile(filePath)):
-                    unChanged.append(self.getFileName(filePath))
+            untracked = []
+            trackedFiles = self.fileIntegrityTable.readAll()
+            statuses = []
+            for uploadedFile in (uploadedFiles or []):
+                matchingFiles = [
+                    trackedFile for trackedFile in trackedFiles
+                    if self.getFileName(trackedFile[1]) == uploadedFile.name
+                ]
+                if not matchingFiles:
+                    untracked.append(uploadedFile.name)
+                    status = "Not tracked"
+                elif len(matchingFiles) > 1:
+                    status = "Ambiguous filename"
+                elif self.hashFile(uploadedFile.getvalue()) == matchingFiles[0][2]:
+                    unChanged.append(uploadedFile.name)
+                    status = "Unchanged"
                 else:
-                    changed.append(self.getFileName(filePath))
-                    
+                    changed.append(uploadedFile.name)
+                    status = "Modified"
+                statuses.append({"File": uploadedFile.name, "Status": status})
+
         finally:
             self.fileIntegrityTable.disconnect()
-        
+
+        if statuses:
+            st.dataframe(statuses, hide_index=True)
+
         if (changed or unChanged):
             figure = px.pie(
                 names=["Modified", "Unchanged"], 
@@ -186,38 +205,26 @@ class MainGui:
                 color_discrete_map={"Modified": "#3d0000", "Unchanged": "#c6ffc6"}
             )
             
-            figure.update_traces(customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]], hovertemplate="%{customdata[0]}")
+            figure.update_traces(
+                customdata=[["<br>".join(changed)], ["<br>".join(unChanged)]],
+                hovertemplate="%{customdata[0]}"
+            )
             st.plotly_chart(figure)
             
-        if (st.button("Recheck Integrity")):
-            st.rerun()
+        if untracked:
+            st.info("Not tracked: " + ", ".join(untracked))
 
-    def hashFile(self, filePath):
-        hasher = hashlib.sha256()
-        with open(filePath, "rb") as file:
-            while chunk := file.read(64 * 1024):
-                hasher.update(chunk)
-
-        return hasher.hexdigest() 
+    def hashFile(self, fileContent: bytes) -> str:
+        return hashlib.sha256(fileContent).hexdigest()
     
     def getFileName(self, filePath: str):
+        normalizedPath = filePath.replace("\\", "/")
         lastBackslash = 0
-        for index, letter in enumerate(filePath):
+        for index, letter in enumerate(normalizedPath):
             if (letter == "/"):
                 lastBackslash = index
                 
-        return filePath[lastBackslash+1:]
-    
-    def selectFiles(self):
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes("-topmost", True)
-
-        files = filedialog.askopenfilenames(title="Choose files to track")
-
-        root.destroy()
-        
-        return files
+        return normalizedPath[lastBackslash+1:]
     
     @st.dialog("Choose Files to Delete")
     def chooseFilesToDelete(self):
@@ -376,7 +383,7 @@ class MainGui:
         
         cipherType = st.selectbox("Key type", ["K1", "K2", "K3"])
         cipherFormat = st.selectbox("Format type", ["Aristocrat", "Patristocrat"])
-        cipherMode = (cipherType, cipherFormat)
+        cipherMode = (cipherType, cipherFormat) 
         
         if (st.button("New Problem")):
             self.makeText(Quote, CipherTextClass)

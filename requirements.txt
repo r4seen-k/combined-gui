@@ -1,3 +1,4 @@
 streamlit
 JPype1
 wonderwords
+plotly

@@ -59,18 +59,9 @@ keys.
 
 ### Use a packaged executable
 
-1. Build the executable with PyInstaller:
+1. Download the executable from the release
 
-   ```cmd
-   py -m pip install pyinstaller
-   py -m PyInstaller UtilityDashboard.spec
-   ```
-
-2. Open the generated folder:
-
-   ```cmd
-   cd /d dist\UtilityDashboard
-   ```
+2. Navigate to the directory
 
 3. Run the packaged app:
 

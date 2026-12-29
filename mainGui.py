@@ -5,6 +5,8 @@ from wonderwords import RandomWord
 from tkinter import filedialog
 from itertools import cycle
 
+import sys
+from pathlib import Path
 
 import random
 import time
@@ -160,7 +162,6 @@ class MainGui:
             # ----------------------- delete
                 if (st.button("Delete File")):
                     self.chooseFilesToDelete()
-                    st.rerun()
                     
             # ----------------------- piechart
             changed = []
@@ -223,16 +224,19 @@ class MainGui:
         
         try:
             fileIntegrityTable.connect()
-            files = fileIntegrityTable.readAllConditional("FilePath")
+            files = [
+                filePath
+                for (filePath,) in fileIntegrityTable.readAllConditional("FilePath")
+            ]
             selectedFiles = st.multiselect(
                 "Select files to delete",        
                 options=files
             )
             if (st.button("Delete Selected Files")):
                 for file in selectedFiles:
-                    fileIntegrityTable.delete("FilePath", file[0])
-                            
-                    st.rerun()
+                    fileIntegrityTable.delete("FilePath", file)
+
+                st.rerun()
         finally:
             fileIntegrityTable.disconnect()
 
@@ -347,9 +351,12 @@ class MainGui:
     @staticmethod
     @st.cache_resource
     def initializeJava():
-        appDirectory = os.path.dirname(os.path.abspath(__file__))
-        jarPath = os.path.join(appDirectory, "cryptogram-1.0-SNAPSHOT.jar")
-        gsonPath = os.path.join(appDirectory, "gson-2.10.1.jar")
+        appDirectory = Path(
+            getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)
+        )
+
+        jarPath = str(appDirectory / "cryptogram-1.0-SNAPSHOT.jar")
+        gsonPath = str(appDirectory / "gson-2.10.1.jar")
 
         if (not jpype.isJVMStarted()):
             jpype.startJVM(classpath=[jarPath, gsonPath])
@@ -493,3 +500,4 @@ class MainGui:
             st.session_state[f"aristocrat-guess-{x}"] = ""
 
         st.rerun()
+    

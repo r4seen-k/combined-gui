@@ -1,4 +1,7 @@
 import sqlite3
+import os
+
+from pathlib import Path
 
 class Database:
     def __init__(self, table: str, columns: list[tuple]) -> None:
@@ -15,7 +18,10 @@ class Database:
         return typesToSql[dataType]
         
     def connect(self) -> None:
-        self.conn = sqlite3.connect('GuiDatabase.sqlite')
+        appData = Path(os.getenv("LOCALAPPDATA")) / "UtilityDashboard"
+        appData.mkdir(parents=True, exist_ok=True)
+
+        self.conn = sqlite3.connect(appData / "GuiDatabase.sqlite")
         self.cursor = self.conn.cursor()
         
         columnsQuery = [f"{name} {self.getType(dataType)}" for name, dataType in self.columns]
